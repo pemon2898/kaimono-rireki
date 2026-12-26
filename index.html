@@ -506,7 +506,7 @@
     const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
     const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
-    async function fetchData() {
+    async function fetchData(forcePrompt = false) {
       const status = document.getElementById('statusText');
       const errBox = document.getElementById('errorBox');
       const btn = document.getElementById('refreshBtn');
@@ -518,15 +518,41 @@
         return;
       }
 
+      // ブラウザに保存された合言葉を取得（なければ入力ダイアログを表示）
+      let secretKey = forcePrompt ? '' : (localStorage.getItem('purchase_dashboard_key') || '');
+      if (!secretKey) {
+        const input = prompt('合言葉を入力してください（この端末に記憶されます）');
+        if (!input || !input.trim()) {
+          errBox.style.display = 'block';
+          errBox.innerHTML = '合言葉が入力されていません。<button class="icon-btn" style="margin-left:8px;padding:4px 10px;" onclick="fetchData(true)">合言葉を入力</button>';
+          status.textContent = '認証待ち';
+          return;
+        }
+        secretKey = input.trim();
+        localStorage.setItem('purchase_dashboard_key', secretKey);
+      }
+
       errBox.style.display = 'none';
       btn.disabled = true;
       status.textContent = '最新データを取得中...';
 
       try {
-        const res = await fetch(GAS_API_URL, { redirect: 'follow' });
+        const sep = GAS_API_URL.includes('?') ? '&' : '?';
+        const url = GAS_API_URL + sep + 'key=' + encodeURIComponent(secretKey);
+        const res = await fetch(url, { redirect: 'follow' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (data.error) throw new Error(data.error);
+        if (data.error) {
+          // 合言葉が違っていた場合は記憶を消して再入力できるようにする
+          if (String(data.error).includes('合言葉')) {
+            localStorage.removeItem('purchase_dashboard_key');
+            errBox.style.display = 'block';
+            errBox.innerHTML = '合言葉が違います。<button class="icon-btn" style="margin-left:8px;padding:4px 10px;" onclick="fetchData(true)">合言葉を再入力</button>';
+            status.textContent = '認証エラー';
+            return;
+          }
+          throw new Error(data.error);
+        }
 
         allItems = (data.items || []).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         status.textContent = `全 ${allItems.length.toLocaleString()} 件（更新: ${data.updatedAt || '完了'}）`;
