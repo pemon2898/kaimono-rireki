@@ -228,10 +228,27 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 4px 0;
+      gap: 10px;
+      padding: 5px 0;
       font-size: 12px;
     }
-    .store-row .diff { font-size: 11px; color: var(--orange); margin-left: 6px; }
+    .store-row > span:first-child {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+      line-height: 1.35;
+    }
+    .store-row > span:last-child {
+      flex-shrink: 0;
+      white-space: nowrap;
+      text-align: right;
+    }
+    .store-row .diff {
+      font-size: 11px;
+      color: var(--orange);
+      margin-left: 6px;
+      white-space: nowrap;
+    }
 
     /* ランキング行 */
     .rank-card {
@@ -463,9 +480,11 @@
     let historyLimit = 50;
     let compareLimit = 40;
 
-    // 最安値比較や商品ランキングから除外するキーワード（税金・ざっくりしたカテゴリ名）
+    // 最安値比較や商品ランキングから除外するキーワード（税金・手数料・ざっくりしたカテゴリ名）
     const EXCLUDE_EXACT = new Set([
       '外税', '内税', '消費税', '税金', '税', '税込み', '税込', '税抜', '軽減税率',
+      '税金・値引き', '税金値引き', '配達手数料', '手数料', '送料', '配送料',
+      '車代', 'コンビニ', '外食',
       '日用品', '食料品', '食品', '雑貨', '消耗品', 'その他', '買い物', 'お買い物',
       '生活用品', 'レジ袋', '袋', 'ポイント', '割引', '値引', '値引き', 'クーポン'
     ]);
@@ -474,8 +493,8 @@
       const n = String(name || '').trim();
       if (!n) return true;
       if (EXCLUDE_EXACT.has(n)) return true;
-      // 「外税」「内税」「消費税」を含むもの（例：外税8%、消費税10%など）を除外
-      if (/外税|内税|消費税/.test(n)) return true;
+      // 「外税」「内税」「消費税」「手数料」「税金・値引き」などを含む項目を除外
+      if (/外税|内税|消費税|手数料|税金・値引き/.test(n)) return true;
       return false;
     }
 
