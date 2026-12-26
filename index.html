@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>購入履歴ダッシュボード</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --orange: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0 0 76px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .sub-status { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .icon-btn {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:disabled { opacity: 0.5; }
+    main { padding: 12px; max-width: 720px; margin: 0 auto; }
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      border: 1px solid var(--border);
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .seg {
+      display: inline-flex;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--card);
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .controls-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="search"], select {
+      flex: 1;
+      min-width: 120px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 14px;
+      color: var(--text);
+    }
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .chart-wrap { position: relative; height: 220px; width: 100%; }
+    .chart-wrap-tall { position: relative; height: 280px; width: 100%; }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .item-name { font-weight: 700; font-size: 14px; line-height: 1.35; }
+    .item-price { font-weight: 700; font-size: 15px; white-space: nowrap; text-align: right; }
+    .item-unit { font-size: 11px; color: var(--muted); font-weight: 400; display: block; }
+    .item-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .badge-best {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .store-rows {
+      margin-top: 8px;
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+    }
+    .store-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+    .store-row .diff { font-size: 11px; color: var(--orange); margin-left: 6px; }
+
+    .load-more-btn {
+      width: 100%;
+      padding: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      font-size: 13px;
+    }
+    .error-box {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      display: none;
+    }
+
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 62px;
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 30;
+    }
+    nav.bottom-nav button {
+      border: none;
+      background: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    nav.bottom-nav button.active { color: var(--primary); }
+    nav.bottom-nav .emoji { font-size: 18px; line-height: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>購入履歴ダッシュボード</h1>
+      <div class="sub-status" id="statusText">読み込み中...</div>
+    </div>
+    <button class="icon-btn" id="refreshBtn" onclick="fetchData()">↻ 更新</button>
+  </header>
+
+  <main>
+    <div id="errorBox" class="error-box"></div>
+
+    <!-- タブ1：集計 -->
+    <section id="tab-summary" class="tab-page active">
+      <div class="controls-row" style="align-items:center;">
+        <div class="seg" id="periodSeg">
+          <button class="active" data-mode="month" onclick="setPeriodMode('month')">月別</button>
+          <button data-mode="year" onclick="setPeriodMode('year')">年別</button>
+        </div>
+        <select id="periodSelect" onchange="renderSummary()"></select>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">合計支出</div>
+          <div class="kpi-val" id="kpiTotal">¥0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">購入件数</div>
+          <div class="kpi-val" id="kpiCount">0件</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="trendTitle">月別 支出推移</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>内訳</span>
+          <div class="seg" id="breakdownSeg">
+            <button class="active" data-mode="store" onclick="setBreakdownMode('store')">店舗別</button>
+            <button data-mode="pay" onclick="setBreakdownMode('pay')">支払元別</button>
+          </div>
+        </div>
+        <div class="chart-wrap-tall">
+          <canvas id="breakdownChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- タブ2：最安値比較 -->
+    <section id="tab-compare" class="tab-page">
+      <div class="controls-row">
+        <input type="search" id="compareSearch" placeholder="商品名・店舗で検索..." oninput="renderCompare(true)" />
+      </div>
+      <label class="toggle-label">
+        <input type="checkbox" id="multiStoreOnly" checked onchange="renderCompare(true)" />
+        2店舗以上で購入した商品のみ表示
+      </label>
+      <div id="compareList"></div>
+      <button id="compareMoreBtn" class="load-more-btn" style="display:none;" onclick="loadMoreCompare()">さらに表示</button>
+    </section>
+
+    <!-- タブ3：履歴検索 -->
+    <section id="tab-history" class="tab-page">
+      <div class="controls-row">
+        <input type="search" id="historySearch" placeholder="商品名・店舗・メモで検索..." oninput="renderHistory(true)" />
+      </div>
+      <div class="controls-row">
+        <select id="historyMonth" onchange="renderHistory(true)">
+          <option value="">すべての期間</option>
+        </select>
+        <select id="historyPay" onchange="renderHistory(true)">
+          <option value="">すべての支払元</option>
+        </select>
+      </div>
+      <div id="historyList"></div>
+      <button id="historyMoreBtn" class="load-more-btn" style="display:none;" onclick="loadMoreHistory()">さらに表示</button>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" data-tab="summary" onclick="switchTab('summary')">
+      <span class="emoji">📊</span>集計
+    </button>
+    <button data-tab="compare" onclick="switchTab('compare')">
+      <span class="emoji">🏷️</span>最安値比較
+    </button>
+    <button data-tab="history" onclick="switchTab('history')">
+      <span class="emoji">🔎</span>履歴検索
+    </button>
+  </nav>
+
+  <script>
+    // ★ここにGASのウェブアプリURLを貼り付けてください
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbygLUXf00n8oUFbRSSBmnxct-jP3sW9oZA8kau2Tgh9mzRysyc0ioetsCYNtgyXBxgf/exec';
+
+    let allItems = [];
+    let periodMode = 'month';
+    let breakdownMode = 'store';
+    let trendChart = null;
+    let breakdownChart = null;
+    let historyLimit = 50;
+    let compareLimit = 40;
+
+    const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    async function fetchData() {
+      const status = document.getElementById('statusText');
+      const errBox = document.getElementById('errorBox');
+      const btn = document.getElementById('refreshBtn');
+
+      if (!GAS_API_URL || GAS_API_URL.includes('ここにGAS')) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'index.html 内の GAS_API_URL に、デプロイしたGASのウェブアプリURLを設定してください。';
+        status.textContent = '未設定';
+        return;
+      }
+
+      errBox.style.display = 'none';
+      btn.disabled = true;
+      status.textContent = '最新データを取得中...';
+
+      try {
+        const res = await fetch(GAS_API_URL, { redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        allItems = (data.items || []).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        status.textContent = `全 ${allItems.length.toLocaleString()} 件（更新: ${data.updatedAt || '完了'}）`;
+
+        populateFilters();
+        renderSummary();
+        renderCompare(true);
+        renderHistory(true);
+      } catch (e) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'データの読み込みに失敗しました: ' + e.message;
+        status.textContent = '取得エラー';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function populateFilters() {
+      // 期間フィルタ（履歴用）
+      const months = [...new Set(allItems.map(i => (i.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+      const hMonth = document.getElementById('historyMonth');
+      const prevM = hMonth.value;
+      hMonth.innerHTML = '<option value="">すべての期間</option>' +
+        months.map(m => `<option value="${m}">${m.replace('-', '年')}月</option>`).join('');
+      if (months.includes(prevM)) hMonth.value = prevM;
+
+      // 支払元フィルタ
+      const pays = [...new Set(allItems.map(i => i.pay).filter(Boolean))].sort();
+      const hPay = document.getElementById('historyPay');
+      const prevP = hPay.value;
+      hPay.innerHTML = '<option value="">すべての支払元</option>' +
+        pays.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      if (pays.includes(prevP)) hPay.value = prevP;
+
+      rebuildPeriodSelect();
+    }
+
+    function rebuildPeriodSelect() {
+      const sel = document.getElementById('periodSelect');
+      const keys = periodMode === 'month'
+        ? [...new Set(allItems.map(i => (i.date || '').slice(0, 7)).filter(Boolean))].sort().reverse()
+        : [...new Set(allItems.map(i => (i.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+
+      sel.innerHTML = keys.map(k =>
+        `<option value="${k}">${periodMode === 'month' ? k.replace('-', '年') + '月' : k + '年'}</option>`
+      ).join('');
+    }
+
+    function setPeriodMode(mode) {
+      periodMode = mode;
+      document.querySelectorAll('#periodSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      rebuildPeriodSelect();
+      renderSummary();
+    }
+
+    function setBreakdownMode(mode) {
+      breakdownMode = mode;
+      document.querySelectorAll('#breakdownSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      renderSummary();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+      document.querySelectorAll('nav.bottom-nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      window.scrollTo(0, 0);
+    }
+
+    function renderSummary() {
+      const selected = document.getElementById('periodSelect').value;
+      const filtered = allItems.filter(i => {
+        if (!selected) return true;
+        return periodMode === 'month' ? i.date.startsWith(selected) : i.date.startsWith(selected);
+      });
+
+      const total = filtered.reduce((s, i) => s + (i.amount || 0), 0);
+      document.getElementById('kpiTotal').textContent = yen(total);
+      document.getElementById('kpiCount').textContent = filtered.length.toLocaleString() + '件';
+
+      // 推移グラフ（月別は直近12ヶ月、年別は全年）
+      const map = {};
+      allItems.forEach(i => {
+        const k = periodMode === 'month' ? i.date.slice(0, 7) : i.date.slice(0, 4);
+        if (!k) return;
+        map[k] = (map[k] || 0) + (i.amount || 0);
+      });
+      let labels = Object.keys(map).sort();
+      if (periodMode === 'month' && labels.length > 12) labels = labels.slice(-12);
+      const values = labels.map(k => map[k]);
+
+      document.getElementById('trendTitle').textContent = periodMode === 'month' ? '月別 支出推移（直近12ヶ月）' : '年別 支出推移';
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => periodMode === 'month' ? l.slice(2).replace('-', '/') : l + '年'),
+          datasets: [{
+            data: values,
+            backgroundColor: labels.map(l => l === selected ? '#2563eb' : '#cbd5e1'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => yen(ctx.raw) } }
+          },
+          scales: {
+            y: { ticks: { callback: v => v >= 10000 ? (v / 10000) + '万' : v } }
+          }
+        }
+      });
+
+      // 内訳グラフ（店舗別TOP10 / 支払元別）
+      const bMap = {};
+      filtered.forEach(i => {
+        const key = (breakdownMode === 'store' ? i.store : i.pay) || '未設定';
+        bMap[key] = (bMap[key] || 0) + (i.amount || 0);
+      });
+      const bSorted = Object.entries(bMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      if (breakdownChart) breakdownChart.destroy();
+      breakdownChart = new Chart(document.getElementById('breakdownChart'), {
+        type: 'bar',
+        data: {
+          labels: bSorted.map(([k]) => k.length > 12 ? k.slice(0, 12) + '…' : k),
+          datasets: [{
+            data: bSorted.map(([, v]) => v),
+            backgroundColor: '#3b82f6',
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => yen(ctx.raw) } }
+          },
+          scales: {
+            x: { ticks: { callback: v => v >= 10000 ? (v / 10000) + '万' : v } }
+          }
+        }
+      });
+    }
+
+    function renderCompare(reset) {
+      if (reset) compareLimit = 40;
+      const q = document.getElementById('compareSearch').value.trim().toLowerCase();
+      const multiOnly = document.getElementById('multiStoreOnly').checked;
+
+      // 商品名でグループ化 → 店舗ごとの最安単価を集計
+      const groups = {};
+      allItems.forEach(i => {
+        if (!i.name || i.unitPrice <= 0) return;
+        const gKey = i.name.trim();
+        if (!groups[gKey]) groups[gKey] = { name: gKey, stores: {} };
+        const st = i.store || '店舗不明';
+        if (!groups[gKey].stores[st] || i.unitPrice < groups[gKey].stores[st].minPrice) {
+          groups[gKey].stores[st] = {
+            store: st,
+            minPrice: i.unitPrice,
+            lastDate: i.date,
+            count: (groups[gKey].stores[st]?.count || 0) + 1
+          };
+        } else {
+          groups[gKey].stores[st].count += 1;
+        }
+      });
+
+      let list = Object.values(groups).map(g => {
+        const storeArr = Object.values(g.stores).sort((a, b) => a.minPrice - b.minPrice);
+        return {
+          name: g.name,
+          stores: storeArr,
+          minPrice: storeArr[0].minPrice,
+          maxPrice: storeArr[storeArr.length - 1].minPrice,
+          totalCount: storeArr.reduce((s, x) => s + x.count, 0)
+        };
+      });
+
+      if (multiOnly) list = list.filter(g => g.stores.length >= 2);
+      if (q) {
+        list = list.filter(g =>
+          g.name.toLowerCase().includes(q) ||
+          g.stores.some(s => s.store.toLowerCase().includes(q))
+        );
+      }
+
+      // 価格差が大きい順（または購入回数順）に並び替え
+      list.sort((a, b) => (b.maxPrice - b.minPrice) - (a.maxPrice - a.minPrice) || b.totalCount - a.totalCount);
+
+      const box = document.getElementById('compareList');
+      const shown = list.slice(0, compareLimit);
+      if (!shown.length) {
+        box.innerHTML = '<div class="empty-msg">該当する商品がありません</div>';
+      } else {
+        box.innerHTML = shown.map(g => `
+          <div class="item-card">
+            <div class="item-top">
+              <div class="item-name">${esc(g.name)}</div>
+              <div class="item-price" style="color:var(--green);">
+                最安 ${yen(g.minPrice)}
+                <span class="item-unit">${g.stores.length}店舗 / 計${g.totalCount}回</span>
+              </div>
+            </div>
+            <div class="store-rows">
+              ${g.stores.map((s, idx) => {
+                const diff = s.minPrice - g.minPrice;
+                return `
+                  <div class="store-row">
+                    <span>
+                      ${idx === 0 ? '<span class="badge badge-best">最安</span> ' : ''}
+                      ${esc(s.store)}
+                    </span>
+                    <span>
+                      <strong>${yen(s.minPrice)}</strong>
+                      ${diff > 0 ? `<span class="diff">+${yen(diff)}</span>` : ''}
+                    </span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('compareMoreBtn').style.display = list.length > compareLimit ? 'block' : 'none';
+    }
+
+    function loadMoreCompare() {
+      compareLimit += 40;
+      renderCompare(false);
+    }
+
+    function renderHistory(reset) {
+      if (reset) historyLimit = 50;
+      const q = document.getElementById('historySearch').value.trim().toLowerCase();
+      const m = document.getElementById('historyMonth').value;
+      const p = document.getElementById('historyPay').value;
+
+      const filtered = allItems.filter(i => {
+        if (m && !i.date.startsWith(m)) return false;
+        if (p && i.pay !== p) return false;
+        if (q) {
+          const hay = `${i.name} ${i.rawName} ${i.store} ${i.memo} ${i.pay}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById('historyList');
+      const shown = filtered.slice(0, historyLimit);
+      if (!shown.length) {
+        box.innerHTML = '<div class="empty-msg">該当する購入履歴がありません</div>';
+      } else {
+        box.innerHTML = shown.map(i => `
+          <div class="item-card">
+            <div class="item-top">
+              <div class="item-name">${esc(i.name)}</div>
+              <div class="item-price">
+                ${yen(i.amount)}
+                ${i.qty > 1 ? `<span class="item-unit">単価 ${yen(i.unitPrice)} × ${i.qty}</span>` : ''}
+              </div>
+            </div>
+            <div class="item-meta">
+              <span>${esc(i.date)}</span>
+              ${i.store ? `<span class="badge">${esc(i.store)}</span>` : ''}
+              ${i.pay ? `<span class="badge">${esc(i.pay)}</span>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('historyMoreBtn').style.display = filtered.length > historyLimit ? 'block' : 'none';
+    }
+
+    function loadMoreHistory() {
+      historyLimit += 50;
+      renderHistory(false);
+    }
+
+    fetchData();
+  </script>
+</body>
+</html>
