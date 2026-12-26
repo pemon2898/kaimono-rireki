@@ -368,16 +368,20 @@
         <select id="periodSelect" onchange="renderSummary()"></select>
       </div>
 
-      <div class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-label">合計支出</div>
-          <div class="kpi-val" id="kpiTotal">¥0</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">購入件数</div>
-          <div class="kpi-val" id="kpiCount">0件</div>
-        </div>
-      </div>
+      <div class="kpi-grid" style="grid-template-columns: repeat(2, 1fr);">
+     <div class="kpi">
+       <div class="kpi-label">合計支出</div>
+       <div class="kpi-val" id="kpiTotal">¥0</div>
+     </div>
+     <div class="kpi">
+       <div class="kpi-label">購入件数</div>
+       <div class="kpi-val" id="kpiCount">0件</div>
+     </div>
+     <div class="kpi" style="grid-column: span 2; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); border-color: #a7f3d0;">
+       <div class="kpi-label" style="color:#047857;">🎉 割引・値引き・ポイント総額</div>
+       <div class="kpi-val" id="kpiDiscount" style="color:#059669;">¥0 <span id="kpiDiscountCount" style="font-size:12px; font-weight:600; color:#047857;"></span></div>
+     </div>
+   </div>
 
       <div class="card">
         <div class="card-title">
@@ -477,6 +481,7 @@
     let rankType = 'visitStores';
     let trendChart = null;
     let breakdownChart = null;
+    let discountChart = null;
     let historyLimit = 50;
     let compareLimit = 40;
 
@@ -611,16 +616,27 @@
       document.getElementById('kpiTotal').textContent = yen(total);
       document.getElementById('kpiCount').textContent = filtered.length.toLocaleString() + '件';
 
-      // 推移グラフ
+      // 割引総額の集計（支出がマイナスの行を合算してプラス表示）
+      const discountItems = filtered.filter(i => (i.amount || 0) < 0);
+      const discountTotal = discountItems.reduce((s, i) => s + Math.abs(i.amount || 0), 0);
+      document.getElementById('kpiDiscount').childNodes[0].textContent = yen(discountTotal) + ' ';
+      document.getElementById('kpiDiscountCount').textContent = `（${discountItems.length.toLocaleString()}件のお得）`;
+
+      // 推移グラフ（支出）
       const map = {};
+      const discountMap = {};
       allItems.forEach(i => {
         const k = periodMode === 'month' ? i.date.slice(0, 7) : i.date.slice(0, 4);
         if (!k) return;
         map[k] = (map[k] || 0) + (i.amount || 0);
+        if ((i.amount || 0) < 0) {
+          discountMap[k] = (discountMap[k] || 0) + Math.abs(i.amount || 0);
+        }
       });
       let labels = Object.keys(map).sort();
       if (periodMode === 'month' && labels.length > 12) labels = labels.slice(-12);
       const values = labels.map(k => map[k]);
+      const discountValues = labels.map(k => discountMap[k] || 0);
 
       document.getElementById('trendTitle').textContent = periodMode === 'month' ? '月別 支出推移（直近12ヶ月）' : '年別 支出推移';
       if (trendChart) trendChart.destroy();
@@ -646,6 +662,66 @@
           }
         }
       });
+
+      // 割引総額の推移グラフ
+      document.getElementById('discountTrendTitle').textContent = periodMode === 'month' ? '月別 割引総額の推移（直近12ヶ月）' : '年別 割引総額の推移';
+      if (discountChart) discountChart.destroy();
+      discountChart = new Chart(document.getElementById('discountChart'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(l => periodMode === 'month' ? l.slice(2).replace('-', '/') : l + '年'),
+          datasets: [{
+            data: discountValues,
+            backgroundColor: labels.map(l => l === selected ? '#059669' : '#a7f3d0'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => yen(ctx.raw) } }
+          },
+          scales: {
+            y: { ticks: { callback: v => v >= 10000 ? (v / 10000) + '万' : v } }
+          }
+        }
+      });
+
+      // 内訳グラフ（店舗別TOP10 / 支払元別）
+      const bMap = {};
+      filtered.forEach(i => {
+        const key = (breakdownMode === 'store' ? i.store : i.pay) || '未設定';
+        bMap[key] = (bMap[key] || 0) + (i.amount || 0);
+      });
+      const bSorted = Object.entries(bMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      if (breakdownChart) breakdownChart.destroy();
+      breakdownChart = new Chart(document.getElementById('breakdownChart'), {
+        type: 'bar',
+        data: {
+          labels: bSorted.map(([k]) => k.length > 12 ? k.slice(0, 12) + '…' : k),
+          datasets: [{
+            data: bSorted.map(([, v]) => v),
+            backgroundColor: '#f472b6',
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => yen(ctx.raw) } }
+          },
+          scales: {
+            x: { ticks: { callback: v => v >= 10000 ? (v / 10000) + '万' : v } }
+          }
+        }
+      });
+    }
 
       // 内訳グラフ（店舗別TOP10 / 支払元別）
       const bMap = {};
